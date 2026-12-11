@@ -1,0 +1,9 @@
+[package]
+name = "autoclicker"
+version = "0.1.0"
+edition = "2024"
+description = "Autoclicker modulaire avec interface graphique"
+
+[dependencies]
+eframe = "0.38.0"
+enigo = "0.6.1"
