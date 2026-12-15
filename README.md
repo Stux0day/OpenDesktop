@@ -1,3 +1,3 @@
 # SimpleTools
 
-- [autoclicker](autoclicker/) : autoclicker avec interface graphique, en Rust
+- [OpenDesktop](OpenDesktop/) : application de bureau en Rust (pour l'instant un autoclicker avec interface graphique)

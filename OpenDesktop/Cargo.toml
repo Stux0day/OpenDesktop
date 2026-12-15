@@ -1,8 +1,8 @@
 [package]
-name = "autoclicker"
+name = "opendesktop"
 version = "0.1.0"
 edition = "2024"
-description = "Autoclicker modulaire avec interface graphique"
+description = "Application de bureau modulaire avec interface graphique (autoclicker)"
 
 [dependencies]
 eframe = "0.38.0"

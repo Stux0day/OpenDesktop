@@ -6,7 +6,10 @@ mod tray;
 
 use eframe::egui;
 
-pub use app::AutoClickerApp;
+pub use app::OpenDesktopApp;
+
+/// Nom de l'application : titre de la fenêtre et infobulle de l'icône de notification.
+const APP_NAME: &str = "OpenDesktop";
 
 /// Taille de l'icône de la fenêtre, en pixels.
 const WINDOW_ICON_SIZE: u32 = 64;
@@ -20,7 +23,7 @@ pub fn run() -> eframe::Result {
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("AutoClicker")
+            .with_title(APP_NAME)
             .with_icon(icon)
             .with_inner_size([300.0, 170.0])
             .with_min_inner_size([260.0, 150.0]),
@@ -28,8 +31,8 @@ pub fn run() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "AutoClicker",
+        APP_NAME,
         options,
-        Box::new(|cc| Ok(Box::new(AutoClickerApp::new(cc)))),
+        Box::new(|cc| Ok(Box::new(OpenDesktopApp::new(cc)))),
     )
 }

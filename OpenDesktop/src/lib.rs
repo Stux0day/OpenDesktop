@@ -1,4 +1,5 @@
-//! AutoClicker : clics automatiques à intervalle régulier.
+//! OpenDesktop : application de bureau modulaire. Pour l'instant, un
+//! autoclicker : clics automatiques à intervalle régulier.
 //!
 //! Chaque module a un rôle unique, ce qui permet d'en faire évoluer un sans
 //! toucher aux autres :

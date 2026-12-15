@@ -13,7 +13,7 @@ use crate::input::EnigoBackend;
 const COUNTDOWN_REFRESH: Duration = Duration::from_millis(200);
 
 /// Fenêtre principale : pilote le moteur et affiche son état.
-pub struct AutoClickerApp {
+pub struct OpenDesktopApp {
     config: ClickerConfig,
     clicker: Clicker,
     /// Icône de notification, ou `None` si elle n'a pas pu être créée :
@@ -24,7 +24,7 @@ pub struct AutoClickerApp {
     was_minimized: bool,
 }
 
-impl AutoClickerApp {
+impl OpenDesktopApp {
     /// Crée l'application et lance le moteur, à l'arrêt.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let config = ClickerConfig::default();
@@ -85,7 +85,7 @@ impl AutoClickerApp {
     }
 }
 
-impl eframe::App for AutoClickerApp {
+impl eframe::App for OpenDesktopApp {
     // Appelée avant chaque affichage, et aussi quand la fenêtre est masquée.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_tray_actions(ctx);

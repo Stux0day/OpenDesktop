@@ -1,8 +1,8 @@
-# AutoClicker
+# OpenDesktop
 
-Autoclicker en Rust avec interface graphique. Un bouton démarre ou arrête les
-clics automatiques : un clic gauche toutes les 30 secondes, à la position du
-curseur.
+Application de bureau modulaire en Rust, avec interface graphique. Pour
+l'instant, c'est un autoclicker : un bouton démarre ou arrête les clics
+automatiques, un clic gauche toutes les 30 secondes à la position du curseur.
 
 ## Utilisation
 
@@ -12,7 +12,7 @@ Prérequis : Rust (toolchain MSVC) et Visual Studio Build Tools (C++).
 cargo run --release
 ```
 
-L'exécutable se trouve ensuite dans `target\release\autoclicker.exe`.
+L'exécutable se trouve ensuite dans `target\release\opendesktop.exe`.
 
 Après **Démarrer**, le premier clic a lieu au bout de 30 s, ce qui laisse le
 temps de placer le curseur sur la cible. Le compte à rebours et le nombre de
@@ -25,7 +25,7 @@ clic droit pour **Afficher** ou **Quitter**. Si l'icône n'apparaît pas, elle s
 trouve parmi les icônes cachées (flèche **^**).
 
 > Windows bloque les clics simulés vers une fenêtre lancée en administrateur,
-> sauf si l'autoclicker est lui aussi lancé en administrateur.
+> sauf si OpenDesktop est lui aussi lancé en administrateur.
 
 ## Tests
 

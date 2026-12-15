@@ -29,7 +29,7 @@ mod platform {
     };
 
     use super::{TrayAction, egui};
-    use crate::gui::icon;
+    use crate::gui::{APP_NAME, icon};
 
     /// Taille de l'icône, en pixels.
     const ICON_SIZE: u32 = 32;
@@ -54,7 +54,7 @@ mod platform {
                 .map_err(|err| err.to_string())?;
             let tray_icon = TrayIconBuilder::new()
                 .with_icon(icon)
-                .with_tooltip("AutoClicker")
+                .with_tooltip(APP_NAME)
                 .with_menu(Box::new(menu))
                 .with_menu_on_left_click(false) // le clic gauche affiche la fenêtre
                 .build()
