@@ -18,6 +18,12 @@ Après **Démarrer**, le premier clic a lieu au bout de 30 s, ce qui laisse le
 temps de placer le curseur sur la cible. Le compte à rebours et le nombre de
 clics s'affichent sous le bouton.
 
+La croix ferme l'application. Le bouton **Réduire** range la fenêtre dans la
+zone de notification (à côté de l'horloge) : elle disparaît de la barre des
+tâches et les clics continuent. Un clic gauche sur l'icône rouvre la fenêtre ;
+clic droit pour **Afficher** ou **Quitter**. Si l'icône n'apparaît pas, elle se
+trouve parmi les icônes cachées (flèche **^**).
+
 > Windows bloque les clics simulés vers une fenêtre lancée en administrateur,
 > sauf si l'autoclicker est lui aussi lancé en administrateur.
 
@@ -44,7 +50,9 @@ src/
 │   └── worker.rs           thread qui cadence les clics
 └── gui/
     ├── mod.rs              options de la fenêtre
-    └── app.rs              contenu de la fenêtre
+    ├── app.rs              contenu de la fenêtre, réduction vers la zone de notification
+    ├── icon.rs             icône de l'application, dessinée par le code
+    └── tray.rs             icône de la zone de notification et son menu (Windows)
 ```
 
 Le moteur (`clicker`) tourne dans son propre thread et ne connaît ni
@@ -59,3 +67,4 @@ contente d'envoyer des ordres au moteur et d'afficher l'état qu'il publie.
 | Nouveau réglage (position fixe, nombre de clics…) | Ajouter un champ à `ClickerConfig` et l'utiliser dans `clicker/worker.rs` |
 | Nouvelle action du moteur (pause, raccourci clavier…) | Ajouter une variante à `Command` (`clicker/mod.rs`) et la traiter dans la boucle de `worker.rs` |
 | Autre façon de cliquer | Implémenter `ClickBackend` et le passer à `Clicker::spawn` |
+| Nouvelle entrée dans le menu de l'icône de notification | Ajouter un `MenuItem` et une variante de `TrayAction` (`gui/tray.rs`), puis la traiter dans `gui/app.rs` |

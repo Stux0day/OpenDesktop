@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
 
+use super::tray::{Tray, TrayAction};
 use crate::clicker::{Clicker, ClickerStatus};
 use crate::config::ClickerConfig;
 use crate::input::EnigoBackend;
@@ -15,6 +16,12 @@ const COUNTDOWN_REFRESH: Duration = Duration::from_millis(200);
 pub struct AutoClickerApp {
     config: ClickerConfig,
     clicker: Clicker,
+    /// Icône de notification, ou `None` si elle n'a pas pu être créée :
+    /// la fenêtre se réduit alors normalement dans la barre des tâches.
+    tray: Option<Tray>,
+    /// La fenêtre était réduite au passage précédent : sert à repérer l'instant
+    /// où elle vient de l'être.
+    was_minimized: bool,
 }
 
 impl AutoClickerApp {
@@ -26,11 +33,65 @@ impl AutoClickerApp {
         let clicker = Clicker::spawn(config.clone(), EnigoBackend::new, move || {
             ctx.request_repaint();
         });
-        Self { config, clicker }
+        let tray = Tray::new(&cc.egui_ctx)
+            .inspect_err(|err| eprintln!("icône de notification indisponible : {err}"))
+            .ok();
+        Self {
+            config,
+            clicker,
+            tray,
+            was_minimized: false,
+        }
+    }
+
+    /// Traite les demandes faites depuis l'icône de notification.
+    fn handle_tray_actions(&mut self, ctx: &egui::Context) {
+        while let Some(action) = self.tray.as_ref().and_then(Tray::next_action) {
+            match action {
+                TrayAction::Show => self.restore_from_tray(ctx),
+                TrayAction::Quit => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    // La fermeture est traitée au passage suivant, même fenêtre masquée.
+                    ctx.request_repaint();
+                }
+            }
+        }
+    }
+
+    /// Réduire la fenêtre la range dans la zone de notification, hors de la barre
+    /// des tâches : le moteur continue de cliquer.
+    fn minimize_to_tray(&mut self, ctx: &egui::Context) {
+        let minimized = ctx.input(|i| i.viewport().minimized).unwrap_or(false);
+        let just_minimized = minimized && !self.was_minimized;
+        self.was_minimized = minimized;
+
+        if just_minimized
+            && let Some(tray) = &self.tray
+            && tray.set_visible(true).is_ok()
+        {
+            // Une fenêtre masquée n'apparaît plus dans la barre des tâches.
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
+    }
+
+    /// Ré-affiche la fenêtre et retire l'icône de la zone de notification.
+    fn restore_from_tray(&self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        if let Some(tray) = &self.tray {
+            let _ = tray.set_visible(false);
+        }
     }
 }
 
 impl eframe::App for AutoClickerApp {
+    // Appelée avant chaque affichage, et aussi quand la fenêtre est masquée.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_tray_actions(ctx);
+        self.minimize_to_tray(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let status = self.clicker.status();
 
