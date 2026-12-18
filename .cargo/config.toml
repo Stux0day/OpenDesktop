@@ -1,0 +1,6 @@
+# Intègre le runtime C de Microsoft dans l'exe au lieu de dépendre de
+# VCRUNTIME140.dll : l'exe démarre ainsi sur n'importe quel PC Windows, même sans
+# le « Visual C++ Redistributable ». Vaut aussi pour les releases compilées par
+# GitHub Actions.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

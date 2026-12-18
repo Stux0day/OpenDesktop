@@ -1,0 +1,42 @@
+# Publie une release GitHub avec OpenDesktop.exe à chaque tag de version
+# (v0.1.0, v0.2.0…). Mode d'emploi : section « Publier une nouvelle version »
+# du README.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # créer la release et y joindre l'exe
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Mettre Rust à jour
+        run: rustup update stable --no-self-update
+
+      - name: Vérifier que le tag correspond à la version de Cargo.toml
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:TAG) {
+            throw "Le tag $env:TAG ne correspond pas à la version $version de Cargo.toml."
+          }
+
+      - name: Lancer les tests
+        run: cargo test --release --locked
+
+      - name: Compiler l'exe
+        run: cargo build --release --locked
+
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item target/release/opendesktop.exe OpenDesktop.exe
+          gh release create $env:TAG OpenDesktop.exe --verify-tag --title "OpenDesktop $env:TAG" --notes-file .github/release-notes.md --generate-notes

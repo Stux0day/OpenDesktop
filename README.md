@@ -4,15 +4,18 @@ Application de bureau modulaire en Rust, avec interface graphique. Pour
 l'instant, c'est un autoclicker : un bouton démarre ou arrête les clics
 automatiques, un clic gauche toutes les 30 secondes à la position du curseur.
 
+## Télécharger
+
+Télécharger [**OpenDesktop.exe**](https://github.com/Stux0day/OpenDesktop/releases/latest/download/OpenDesktop.exe)
+(dernière version, Windows 64 bits), puis le lancer : rien à installer. Les
+versions précédentes se trouvent dans les
+[Releases](https://github.com/Stux0day/OpenDesktop/releases).
+
+Au premier lancement, Windows peut afficher « Windows a protégé votre
+ordinateur », car l'exe n'est pas signé : cliquer sur « Informations
+complémentaires », puis sur « Exécuter quand même ».
+
 ## Utilisation
-
-Prérequis : Rust (toolchain MSVC) et Visual Studio Build Tools (C++).
-
-```powershell
-cargo run --release
-```
-
-L'exécutable se trouve ensuite dans `target\release\opendesktop.exe`.
 
 Après **Démarrer**, le premier clic a lieu au bout de 30 s, ce qui laisse le
 temps de placer le curseur sur la cible. Le compte à rebours et le nombre de
@@ -27,6 +30,18 @@ trouve parmi les icônes cachées (flèche **^**).
 > Windows bloque les clics simulés vers une fenêtre lancée en administrateur,
 > sauf si OpenDesktop est lui aussi lancé en administrateur.
 
+## Compiler depuis les sources
+
+Prérequis : Rust (toolchain MSVC) et Visual Studio Build Tools (C++).
+
+```powershell
+cargo run --release
+```
+
+L'exécutable se trouve ensuite dans `target\release\opendesktop.exe`. Il intègre
+le runtime C de Microsoft (réglage dans `.cargo/config.toml`), donc il
+fonctionne sur un autre PC sans rien installer.
+
 ## Tests
 
 ```powershell
@@ -34,6 +49,25 @@ cargo test
 ```
 
 Les tests du moteur utilisent un faux backend : ils ne touchent pas à la souris.
+
+## Publier une nouvelle version
+
+GitHub Actions compile et publie les releases (`.github/workflows/release.yml`) :
+
+1. Changer `version` dans `Cargo.toml` (par exemple `0.2.0`), lancer
+   `cargo build` pour mettre `Cargo.lock` à jour, puis commiter les deux
+   fichiers.
+2. Créer le tag de la version et l'envoyer avec le commit :
+
+   ```powershell
+   git tag -a v0.2.0 -m "OpenDesktop 0.2.0"
+   git push origin main v0.2.0
+   ```
+
+GitHub lance alors les tests, compile `OpenDesktop.exe` et publie la release.
+L'onglet **Actions** du dépôt montre l'avancement. Si le tag ne correspond pas à
+la version de `Cargo.toml`, rien n'est publié. Le texte affiché en tête de
+chaque release se trouve dans `.github/release-notes.md`.
 
 ## Architecture
 
