@@ -87,7 +87,7 @@ impl LogoScreen {
                 }
                 ui.heading("Logo");
             });
-            ui.label("Icône de la fenêtre, de la barre des tâches et de la zone de notification.");
+            ui.label("Fenêtre, barre des tâches, zone de notification et fichier .exe.");
             ui.add_space(4.0);
 
             ui.horizontal_wrapped(|ui| {

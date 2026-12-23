@@ -17,4 +17,14 @@ serde_json = "1.0.157"
 [target."cfg(windows)".dependencies]
 raw-window-handle = "0.6.2"
 tray-icon = "0.28.0"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+# Dessin du logo d'origine, inscrit dans l'exe par build.rs.
+image = { version = "0.25.10", default-features = false, features = ["png"] }

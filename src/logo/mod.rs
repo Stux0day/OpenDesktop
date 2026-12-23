@@ -1,9 +1,11 @@
-//! Logo de l'application : icône de la fenêtre, de la barre des tâches et de la
-//! zone de notification.
+//! Logo de l'application : icône de la fenêtre, de la barre des tâches, de la
+//! zone de notification et du fichier .exe.
 //!
 //! L'utilisateur choisit l'une des cibles dessinées par le code
 //! ([`LogoChoice::BUILT_IN`]) ou importe sa propre image ([`import`]).
 
+mod exe_icon;
+mod icon_resources;
 mod import;
 mod target;
 
@@ -11,6 +13,7 @@ use image::RgbaImage;
 use image::imageops::{self, FilterType};
 use serde::{Deserialize, Serialize};
 
+pub use exe_icon::{ExeIconError, ExeIconUpdater};
 pub use import::{EXTENSIONS, ImportError, import, load_imported};
 
 /// Logo choisi par l'utilisateur, retenu dans les préférences.
@@ -57,7 +60,7 @@ impl LogoChoice {
     /// Couleur de la cible, ou `None` pour l'image importée.
     fn target_color(self) -> Option<[u8; 3]> {
         match self {
-            Self::Green => Some([39, 174, 96]), // celui du bouton « Démarrer »
+            Self::Green => Some(target::DEFAULT_COLOR),
             Self::Blue => Some([41, 128, 185]),
             Self::Purple => Some([142, 68, 173]),
             Self::Orange => Some([230, 126, 34]),

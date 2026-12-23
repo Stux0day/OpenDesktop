@@ -1,5 +1,6 @@
 //! Contenu de la fenêtre principale.
 
+use std::env;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -12,7 +13,7 @@ use super::window_icon::WindowIcon;
 use crate::clicker::{Clicker, ClickerStatus};
 use crate::config::ClickerConfig;
 use crate::input::EnigoBackend;
-use crate::logo::{self, Logo, LogoChoice};
+use crate::logo::{self, ExeIconUpdater, Logo, LogoChoice};
 use crate::settings::Settings;
 
 /// Fréquence de mise à jour du compte à rebours pendant les clics.
@@ -47,6 +48,9 @@ pub struct OpenDesktopApp {
     imported_logo: Option<RgbaImage>,
     logo_screen: LogoScreen,
     window_icon: WindowIcon,
+    /// Icône du fichier .exe, mise à jour en arrière-plan, ou `None` si
+    /// l'exe est introuvable.
+    exe_icon: Option<ExeIconUpdater>,
 }
 
 impl OpenDesktopApp {
@@ -69,6 +73,16 @@ impl OpenDesktopApp {
             .inspect_err(|err| eprintln!("icône de notification indisponible : {err}"))
             .ok();
         let logo_screen = LogoScreen::new(&cc.egui_ctx, imported_logo.as_ref());
+        let ctx = cc.egui_ctx.clone();
+        let exe_icon = env::current_exe()
+            .and_then(|exe| ExeIconUpdater::spawn(exe, move || ctx.request_repaint()))
+            .inspect_err(|err| eprintln!("icône de l'exe non suivie : {err}"))
+            .ok();
+        if let Some(exe_icon) = &exe_icon {
+            // L'exe porte encore le logo d'origine s'il vient d'être téléchargé :
+            // il prend celui des préférences. Rien n'est écrit s'il l'a déjà.
+            exe_icon.request(logo, false);
+        }
         Self {
             config,
             clicker,
@@ -80,6 +94,7 @@ impl OpenDesktopApp {
             imported_logo,
             logo_screen,
             window_icon: WindowIcon::default(),
+            exe_icon,
         }
     }
 
@@ -157,8 +172,8 @@ impl OpenDesktopApp {
         change_logo
     }
 
-    /// Applique `choice` à la fenêtre et à la zone de notification, puis
-    /// l'enregistre pour les prochains lancements.
+    /// Applique `choice` à la fenêtre, à la zone de notification et au fichier
+    /// .exe, puis l'enregistre pour les prochains lancements.
     fn set_logo(&mut self, choice: LogoChoice, frame: &eframe::Frame, ctx: &egui::Context) {
         self.settings.logo = choice;
         let logo = Logo::new(choice, self.imported_logo.as_ref());
@@ -179,7 +194,20 @@ impl OpenDesktopApp {
             None
         };
         self.logo_screen.set_error(error);
+        if let Some(exe_icon) = &self.exe_icon {
+            // Un échec arrive plus tard, par `show_exe_icon_failure`.
+            exe_icon.request(logo, true);
+        }
         ctx.request_repaint();
+    }
+
+    /// Affiche l'échec d'un changement de l'icône du fichier .exe.
+    fn show_exe_icon_failure(&mut self) {
+        if let Some(failure) = self.exe_icon.as_ref().and_then(ExeIconUpdater::failure) {
+            self.logo_screen.set_error(Some(format!(
+                "Icône du fichier .exe non changée : {failure}"
+            )));
+        }
     }
 
     /// Fait choisir une image à l'utilisateur, puis en fait le logo.
@@ -215,6 +243,7 @@ impl eframe::App for OpenDesktopApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_tray_actions(ctx);
         self.minimize_to_tray(ctx);
+        self.show_exe_icon_failure();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
