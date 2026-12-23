@@ -29,10 +29,8 @@ mod platform {
     };
 
     use super::{TrayAction, egui};
-    use crate::gui::{APP_NAME, icon};
-
-    /// Taille de l'icône, en pixels.
-    const ICON_SIZE: u32 = 32;
+    use crate::gui::{APP_NAME, window_icon};
+    use crate::logo::Logo;
 
     /// Icône de notification, retirée quand cette valeur est détruite.
     pub struct Tray {
@@ -41,19 +39,17 @@ mod platform {
     }
 
     impl Tray {
-        /// Crée l'icône, masquée : [`Tray::set_visible`] l'affiche.
-        /// `ctx` est réveillé à chaque action, même fenêtre masquée.
-        pub fn new(ctx: &egui::Context) -> Result<Self, String> {
+        /// Crée l'icône, masquée, avec `logo` pour image : [`Tray::set_visible`]
+        /// l'affiche. `ctx` est réveillé à chaque action, même fenêtre masquée.
+        pub fn new(ctx: &egui::Context, logo: &Logo) -> Result<Self, String> {
             let show = MenuItem::new("Afficher", true, None);
             let quit = MenuItem::new("Quitter", true, None);
             let menu = Menu::new();
             menu.append_items(&[&show, &PredefinedMenuItem::separator(), &quit])
                 .map_err(|err| err.to_string())?;
 
-            let icon = Icon::from_rgba(icon::rgba(ICON_SIZE), ICON_SIZE, ICON_SIZE)
-                .map_err(|err| err.to_string())?;
             let tray_icon = TrayIconBuilder::new()
-                .with_icon(icon)
+                .with_icon(icon(logo)?)
                 .with_tooltip(APP_NAME)
                 .with_menu(Box::new(menu))
                 .with_menu_on_left_click(false) // le clic gauche affiche la fenêtre
@@ -106,26 +102,44 @@ mod platform {
                 .map_err(|err| err.to_string())
         }
 
+        /// Remplace l'image de l'icône par `logo`.
+        pub fn set_logo(&self, logo: &Logo) -> Result<(), String> {
+            self.icon
+                .set_icon(Some(icon(logo)?))
+                .map_err(|err| err.to_string())
+        }
+
         /// Prochaine action en attente, s'il y en a une.
         pub fn next_action(&self) -> Option<TrayAction> {
             self.actions.try_recv().ok()
         }
+    }
+
+    /// Image de l'icône : `logo` à la taille des petites icônes de Windows.
+    fn icon(logo: &Logo) -> Result<Icon, String> {
+        let size = window_icon::small_icon_size();
+        Icon::from_rgba(logo.rgba(size), size, size).map_err(|err| err.to_string())
     }
 }
 
 #[cfg(not(windows))]
 mod platform {
     use super::{TrayAction, egui};
+    use crate::logo::Logo;
 
     /// Pas d'icône de notification sur ce système : ce type n'a aucune valeur.
     pub enum Tray {}
 
     impl Tray {
-        pub fn new(_ctx: &egui::Context) -> Result<Self, String> {
+        pub fn new(_ctx: &egui::Context, _logo: &Logo) -> Result<Self, String> {
             Err("icône de notification disponible seulement sous Windows".to_owned())
         }
 
         pub fn set_visible(&self, _visible: bool) -> Result<(), String> {
+            match *self {}
+        }
+
+        pub fn set_logo(&self, _logo: &Logo) -> Result<(), String> {
             match *self {}
         }
 

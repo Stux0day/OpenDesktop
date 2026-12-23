@@ -1,18 +1,34 @@
 //! Contenu de la fenêtre principale.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
+use image::RgbaImage;
 
+use super::logo_screen::{LogoAction, LogoScreen};
 use super::tray::{Tray, TrayAction};
+use super::window_icon::WindowIcon;
 use crate::clicker::{Clicker, ClickerStatus};
 use crate::config::ClickerConfig;
 use crate::input::EnigoBackend;
+use crate::logo::{self, Logo, LogoChoice};
+use crate::settings::Settings;
 
 /// Fréquence de mise à jour du compte à rebours pendant les clics.
 const COUNTDOWN_REFRESH: Duration = Duration::from_millis(200);
 
-/// Fenêtre principale : pilote le moteur et affiche son état.
+/// Écran affiché dans la fenêtre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    /// Bouton Démarrer/Arrêter et état des clics.
+    Clicker,
+    /// Choix du logo.
+    Logo,
+}
+
+/// Fenêtre principale : pilote le moteur, affiche son état et permet de
+/// changer de logo.
 pub struct OpenDesktopApp {
     config: ClickerConfig,
     clicker: Clicker,
@@ -22,25 +38,48 @@ pub struct OpenDesktopApp {
     /// La fenêtre était réduite au passage précédent : sert à repérer l'instant
     /// où elle vient de l'être.
     was_minimized: bool,
+    screen: Screen,
+    /// Dossier des préférences et de l'image importée.
+    data_dir: PathBuf,
+    /// Préférences, enregistrées à chaque changement.
+    settings: Settings,
+    /// Dernière image importée comme logo, s'il y en a une.
+    imported_logo: Option<RgbaImage>,
+    logo_screen: LogoScreen,
+    window_icon: WindowIcon,
 }
 
 impl OpenDesktopApp {
-    /// Crée l'application et lance le moteur, à l'arrêt.
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    /// Crée l'application et lance le moteur, à l'arrêt. `settings` et
+    /// `imported_logo` sont ceux enregistrés dans `data_dir`.
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        data_dir: PathBuf,
+        settings: Settings,
+        imported_logo: Option<RgbaImage>,
+    ) -> Self {
         let config = ClickerConfig::default();
         let ctx = cc.egui_ctx.clone();
         // Redessine la fenêtre dès que le moteur change d'état (clic, erreur…).
         let clicker = Clicker::spawn(config.clone(), EnigoBackend::new, move || {
             ctx.request_repaint();
         });
-        let tray = Tray::new(&cc.egui_ctx)
+        let logo = Logo::new(settings.logo, imported_logo.as_ref());
+        let tray = Tray::new(&cc.egui_ctx, &logo)
             .inspect_err(|err| eprintln!("icône de notification indisponible : {err}"))
             .ok();
+        let logo_screen = LogoScreen::new(&cc.egui_ctx, imported_logo.as_ref());
         Self {
             config,
             clicker,
             tray,
             was_minimized: false,
+            screen: Screen::Clicker,
+            data_dir,
+            settings,
+            imported_logo,
+            logo_screen,
+            window_icon: WindowIcon::default(),
         }
     }
 
@@ -83,6 +122,92 @@ impl OpenDesktopApp {
             let _ = tray.set_visible(false);
         }
     }
+
+    /// Affiche `screen` tout de suite, sans attendre un autre événement.
+    fn show_screen(&mut self, ctx: &egui::Context, screen: Screen) {
+        self.screen = screen;
+        self.logo_screen.set_error(None);
+        ctx.request_repaint();
+    }
+
+    /// Écran principal : bouton Démarrer/Arrêter, état des clics et accès au
+    /// choix du logo. Renvoie `true` si l'utilisateur veut changer de logo.
+    fn clicker_screen(&mut self, ui: &mut egui::Ui, status: &ClickerStatus) -> bool {
+        let logo = self.logo_screen.thumbnail(self.settings.logo);
+        let change_logo = egui::Panel::bottom("logo")
+            .show(ui, |ui| {
+                let icon =
+                    egui::Image::from_texture(logo).fit_to_exact_size(egui::Vec2::splat(16.0));
+                let button = egui::Button::image_and_text(icon, "Changer le logo")
+                    .frame_when_inactive(false);
+                ui.add(button).clicked()
+            })
+            .inner;
+
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space(16.0);
+                if start_stop_button(ui, status.running).clicked() {
+                    self.clicker.toggle();
+                }
+                ui.add_space(12.0);
+                status_lines(ui, status, &self.config);
+            });
+        });
+        change_logo
+    }
+
+    /// Applique `choice` à la fenêtre et à la zone de notification, puis
+    /// l'enregistre pour les prochains lancements.
+    fn set_logo(&mut self, choice: LogoChoice, frame: &eframe::Frame, ctx: &egui::Context) {
+        self.settings.logo = choice;
+        let logo = Logo::new(choice, self.imported_logo.as_ref());
+        let window = self.window_icon.set(frame, ctx, &logo);
+        let tray = self
+            .tray
+            .as_ref()
+            .map_or(Ok(()), |tray| tray.set_logo(&logo));
+        let saved = self.settings.save(&self.data_dir);
+
+        let error = if let Err(err) = window.and(tray) {
+            Some(format!("Logo non appliqué : {err}"))
+        } else if let Err(err) = saved {
+            Some(format!(
+                "Logo non retenu pour le prochain lancement : {err}"
+            ))
+        } else {
+            None
+        };
+        self.logo_screen.set_error(error);
+        ctx.request_repaint();
+    }
+
+    /// Fait choisir une image à l'utilisateur, puis en fait le logo.
+    fn import_logo(&mut self, frame: &eframe::Frame, ctx: &egui::Context) {
+        // Fenêtre d'ouverture du système, modale : l'interface attend qu'elle se
+        // ferme, mais les clics automatiques continuent.
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Importer un logo")
+            .add_filter("Images", &logo::EXTENSIONS)
+            .set_parent(frame)
+            .pick_file()
+        else {
+            return; // annulé
+        };
+
+        match logo::import(&path, &self.data_dir) {
+            Ok(image) => {
+                self.logo_screen.set_imported(ctx, &image);
+                self.imported_logo = Some(image);
+                self.set_logo(LogoChoice::Imported, frame, ctx);
+            }
+            Err(err) => {
+                self.logo_screen
+                    .set_error(Some(format!("Import impossible : {err}")));
+                ctx.request_repaint();
+            }
+        }
+    }
 }
 
 impl eframe::App for OpenDesktopApp {
@@ -92,22 +217,26 @@ impl eframe::App for OpenDesktopApp {
         self.minimize_to_tray(ctx);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let status = self.clicker.status();
 
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(16.0);
-                if start_stop_button(ui, status.running).clicked() {
-                    self.clicker.toggle();
+        match self.screen {
+            Screen::Clicker => {
+                if self.clicker_screen(ui, &status) {
+                    self.show_screen(&ctx, Screen::Logo);
                 }
-                ui.add_space(12.0);
-                status_lines(ui, &status, &self.config);
-            });
-        });
+            }
+            Screen::Logo => match self.logo_screen.ui(ui, self.settings.logo) {
+                Some(LogoAction::Back) => self.show_screen(&ctx, Screen::Clicker),
+                Some(LogoAction::Choose(choice)) => self.set_logo(choice, frame, &ctx),
+                Some(LogoAction::Import) => self.import_logo(frame, &ctx),
+                None => {}
+            },
+        }
 
         if status.running {
-            ui.ctx().request_repaint_after(COUNTDOWN_REFRESH);
+            ctx.request_repaint_after(COUNTDOWN_REFRESH);
         }
     }
 }

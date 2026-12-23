@@ -7,6 +7,14 @@ description = "Application de bureau modulaire avec interface graphique (autocli
 [dependencies]
 eframe = "0.38.0"
 enigo = "0.6.1"
+# Lecture des images importées comme logo, reconnues à leur contenu.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "ico", "bmp", "gif", "webp"] }
+# Fenêtre d'ouverture de fichier du système.
+rfd = "0.18.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 
 [target."cfg(windows)".dependencies]
+raw-window-handle = "0.6.2"
 tray-icon = "0.28.0"
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
